@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Interactive discrete-event queuing simulation for a specialty coffee shop.">
+    <title>Specialty Coffee Shop | Queue Simulator</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <div class="brand">
+                <div class="brand-icon">☕</div>
+                <div>
+                    <h1>BREW LAB</h1>
+                    <p>Specialty Coffee Shop Simulator</p>
+                </div>
+            </div>
+            <div class="header-status">
+                <span class="status-dot"></span>
+                DISCRETE-EVENT SIMULATION
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <section class="intro">
+            <div>
+                <span class="eyebrow">OPERATIONS RESEARCH / QUEUING THEORY</span>
+                <h2>How does your coffee shop perform?</h2>
+                <p>
+                    Simulate customer arrivals, waiting lines, and barista
+                    service using a seeded discrete-event simulation engine.
+                </p>
+            </div>
+        </section>
+
+        <!-- Simulation configuration -->
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">01 / CONFIGURATION</span>
+                    <h2>Simulation Parameters</h2>
+                </div>
+                <span class="section-tag">INPUTS</span>
+            </div>
+
+            <div class="input-grid">
+                <div class="field">
+                    <label for="arrivalRate">Arrival Rate (λ)</label>
+                    <input id="arrivalRate" type="number"
+                           min="0.001" step="any" value="0.4">
+                    <small>Customers per minute</small>
+                </div>
+
+                <div class="field">
+                    <label for="serviceRate">Service Rate (μ)</label>
+                    <input id="serviceRate" type="number"
+                           min="0.001" step="any" value="0.6">
+                    <small>Customers per minute per barista</small>
+                </div>
+
+                <div class="field">
+                    <label for="servers">Number of Baristas (c)</label>
+                    <input id="servers" type="number"
+                           min="1" max="10" step="1" value="2">
+                    <small>Integer between 1 and 10</small>
+                </div>
+
+                <div class="field">
+                    <label for="distribution">Time Distribution</label>
+                    <select id="distribution">
+                        <option value="exponential">Exponential</option>
+                        <option value="uniform">Uniform</option>
+                        <option value="normal">Normal</option>
+                    </select>
+                    <small>Used for arrivals and service</small>
+                </div>
+
+                <div class="field">
+                    <label for="limitType">Simulation Limit Type</label>
+                    <select id="limitType">
+                        <option value="time">End Time</option>
+                        <option value="arrivals">Maximum Arrivals</option>
+                    </select>
+                    <small>Choose when simulation ends</small>
+                </div>
+
+                <div class="field">
+                    <label for="limitValue" id="limitLabel">End Time (minutes)</label>
+                    <input id="limitValue" type="number"
+                           min="0" step="any" value="120">
+                    <small id="limitHelp">Total simulation duration</small>
+                </div>
+
+                <div class="field">
+                    <label for="seed">Random Seed</label>
+                    <input id="seed" type="number" step="1" value="12345">
+                    <small>Same seed produces the same results</small>
+                </div>
+
+                <div class="field">
+                    <label for="mode">Execution Mode</label>
+                    <select id="mode">
+                        <option value="step">Step-by-Step</option>
+                        <option value="full">Full Simulation</option>
+                    </select>
+                    <small>Choose how events are processed</small>
+                </div>
+            </div>
+
+            <div class="traffic-box">
+                <div>
+                    <span class="traffic-label">TRAFFIC INTENSITY</span>
+                    <div class="traffic-equation">
+                        ρ = λ / (c × μ)
+                    </div>
+                </div>
+                <div class="traffic-result">
+                    <strong id="rhoValue">0.3333</strong>
+                    <span id="rhoStatus">Stable system</span>
+                </div>
+            </div>
+
+            <div id="validationError" class="error-message" role="alert"></div>
+
+            <div class="controls">
+                <div class="button-group">
+                    <button id="runBtn" class="btn btn-primary">
+                        ▶ Run
+                    </button>
+                    <button id="stepBtn" class="btn btn-secondary">
+                        ⏭ Step / Next Event
+                    </button>
+                    <button id="resetBtn" class="btn btn-outline">
+                        ↻ Reset
+                    </button>
+                </div>
+
+                <div class="speed-control">
+                    <label for="speed">Animation Speed</label>
+                    <input id="speed" type="range"
+                           min="1" max="10" value="5">
+                    <span id="speedValue">5 events/sec</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Model rules -->
+        <section class="panel model-panel">
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">02 / SYSTEM DEFINITION</span>
+                    <h2>Model Rules</h2>
+                </div>
+            </div>
+
+            <div class="rules-grid">
+                <div class="rule">
+                    <span class="rule-icon">↗</span>
+                    <div>
+                        <strong>Customer Arrivals</strong>
+                        <p>Customers arrive according to the selected inter-arrival distribution.</p>
+                    </div>
+                </div>
+                <div class="rule">
+                    <span class="rule-icon">⇄</span>
+                    <div>
+                        <strong>Shared FIFO Queue</strong>
+                        <p>One first-in, first-out line feeds all identical baristas.</p>
+                    </div>
+                </div>
+                <div class="rule">
+                    <span class="rule-icon">☕</span>
+                    <div>
+                        <strong>Immediate Service</strong>
+                        <p>Free baristas serve arriving customers immediately. Otherwise, customers wait.</p>
+                    </div>
+                </div>
+                <div class="rule">
+                    <span class="rule-icon">✓</span>
+                    <div>
+                        <strong>Service Completion</strong>
+                        <p>After service, a barista takes the next customer in line, if available.</p>
+                    </div>
+                </div>
+            </div>
+
+            <p class="model-note">
+                Time is measured in minutes. No balking, reneging, or priority
+                classes. Customers still waiting or being served at the end
+                of the simulation are not counted as served.
+            </p>
+
+            <div id="stabilityWarning" class="warning-message hidden">
+                ⚠ Traffic intensity is at least 1. The queue is expected
+                to grow without bound under the corresponding steady-state
+                model assumptions.
+            </div>
+        </section>
+
+        <!-- Live simulation -->
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">03 / LIVE SIMULATION</span>
+                    <h2>Coffee Shop Floor</h2>
+                </div>
+                <span id="simulationStatus" class="status-badge">NOT STARTED</span>
+            </div>
+
+            <div class="clock-grid">
+                <div class="clock-card">
+                    <span>SIMULATION CLOCK</span>
+                    <strong id="clock">0.00</strong>
+                    <small>Minutes</small>
+                </div>
+                <div class="clock-card">
+                    <span>CUSTOMERS ARRIVED</span>
+                    <strong id="arrived">0</strong>
+                    <small>Total arrivals</small>
+                </div>
+                <div class="clock-card">
+                    <span>CUSTOMERS SERVED</span>
+                    <strong id="served">0</strong>
+                    <small>Completed service</small>
+                </div>
+                <div class="clock-card">
+                    <span>WAITING IN LINE</span>
+                    <strong id="waiting">0</strong>
+                    <small>Current queue</small>
+                </div>
+            </div>
+
+            <div class="shop-floor">
+                <div class="door-area">
+                    <div class="door-icon">🚪</div>
+                    <strong>ENTRANCE</strong>
+                    <div id="doorCustomers" class="customer-stack"></div>
+                </div>
+
+                <div class="queue-area">
+                    <div class="area-heading">
+                        <strong>WAITING LINE</strong>
+                        <span id="queueCount">0 customers</span>
+                    </div>
+                    <div id="queueVisual" class="queue-visual">
+                        <span class="empty-message">No customers waiting</span>
+                    </div>
+                </div>
+
+                <div class="stations-area">
+                    <div class="area-heading">
+                        <strong>BARISTA STATIONS</strong>
+                        <span id="busyCount">0 / 2 busy</span>
+                    </div>
+                    <div id="stations" class="stations-grid"></div>
+                </div>
+
+                <div class="exit-area">
+                    <div class="door-icon">🚶</div>
+                    <strong>EXIT</strong>
+                    <small>Served customers</small>
+                    <strong id="exitCount">0</strong>
+                </div>
+            </div>
+
+            <div class="legend">
+                <span><i class="legend-dot idle"></i> Idle barista</span>
+                <span><i class="legend-dot busy"></i> Busy barista</span>
+                <span><i class="legend-dot waiting"></i> Waiting customer</span>
+            </div>
+
+            <div class="current-event">
+                <div>
+                    <span class="eyebrow">LAST PROCESSED EVENT</span>
+                    <h3 id="eventDescription">Waiting for simulation...</h3>
+                </div>
+                <span id="eventTime" class="event-time">t = 0.00</span>
+            </div>
+        </section>
+
+        <!-- FEL -->
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">04 / EVENT MANAGEMENT</span>
+                    <h2>Future Event List (FEL)</h2>
+                </div>
+                <span class="section-tag">PRIORITY QUEUE</span>
+            </div>
+
+            <p class="description">
+                Events are ordered by scheduled time. Events with identical
+                timestamps are processed in insertion order using a
+                monotonically increasing sequence ID.
+            </p>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Sequence ID</th>
+                            <th>Event Time</th>
+                            <th>Event Type</th>
+                            <th>Customer ID</th>
+                            <th>Server</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="felBody">
+                        <tr><td colspan="6" class="empty-table">No events scheduled.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Charts -->
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">05 / PERFORMANCE VISUALIZATION</span>
+                    <h2>System Performance</h2>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Queue Length Over Time</h3>
+                    <p>Number of customers waiting after each event.</p>
+                    <div class="chart-wrapper">
+                        <canvas id="queueChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <h3>Per-Server Utilization</h3>
+                    <p>Percentage of simulated time each barista is busy.</p>
+                    <div class="chart-wrapper">
+                        <canvas id="utilChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Statistics -->
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">06 / PERFORMANCE ANALYSIS</span>
+                    <h2>Summary Statistics</h2>
+                </div>
+                <span class="section-tag">METRICS</span>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <span>TOTAL CUSTOMERS SERVED</span>
+                    <strong id="metricServed">0</strong>
+                    <small>Completed departures</small>
+                </div>
+                <div class="metric-card">
+                    <span>AVERAGE WAIT TIME</span>
+                    <strong id="metricWait">—</strong>
+                    <small>Minutes in queue</small>
+                </div>
+                <div class="metric-card">
+                    <span>AVERAGE TIME IN SYSTEM</span>
+                    <strong id="metricSystem">—</strong>
+                    <small>Arrival to departure</small>
+                </div>
+                <div class="metric-card">
+                    <span>MAXIMUM QUEUE LENGTH</span>
+                    <strong id="metricMaxQueue">0</strong>
+                    <small>Peak waiting customers</small>
+                </div>
+                <div class="metric-card">
+                    <span>OVERALL SERVER UTILIZATION</span>
+                    <strong id="metricUtil">0%</strong>
+                    <small>Busy time / total capacity time</small>
+                </div>
+            </div>
+
+            <div id="theoryPanel" class="theory-panel hidden">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">ANALYTICAL COMPARISON</span>
+                        <h3>M/M/c Theoretical Results</h3>
+                    </div>
+                    <span class="section-tag">ERLANG C</span>
+                </div>
+                <p>
+                    Exponential inter-arrival and service times with
+                    ρ less than 1 allow comparison against the
+                    steady-state M/M/c analytical model.
+                </p>
+
+                <div class="theory-grid">
+                    <div class="theory-card">
+                        <span>Average Queue Wait (Wq)</span>
+                        <strong id="theoryWait">—</strong>
+                        <small id="theoryWaitDiff"></small>
+                    </div>
+                    <div class="theory-card">
+                        <span>Average Time in System (W)</span>
+                        <strong id="theorySystem">—</strong>
+                        <small id="theorySystemDiff"></small>
+                    </div>
+                </div>
+                <p class="model-note">
+                    Theoretical values represent steady-state expectations.
+                    Finite simulation results can differ, particularly
+                    with short runs.
+                </p>
+            </div>
+        </section>
+
+        <!-- Full trace -->
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">07 / EVENT HISTORY</span>
+                    <h2>Event Trace</h2>
+                </div>
+                <button id="downloadBtn" class="btn btn-outline btn-small" disabled>
+                    ↓ Download CSV
+                </button>
+            </div>
+
+            <p class="description">
+                Complete record of processed events, including the
+                queue length, server occupancy, and FEL snapshot after
+                each event.
+            </p>
+
+            <div id="traceNotice" class="trace-notice hidden"></div>
+
+            <div class="table-container trace-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Clock Time</th>
+                            <th>Event Type</th>
+                            <th>Customer ID</th>
+                            <th>Queue Length</th>
+                            <th>Server Status</th>
+                            <th>FEL Snapshot</th>
+                        </tr>
+                    </thead>
+                    <tbody id="traceBody">
+                        <tr>
+                            <td colspan="6" class="empty-table">
+                                Run the simulation to generate an event trace.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer>
+            <p>BREW LAB · Discrete-Event Simulation · M/M/c Queueing Model</p>
+            <p>Built with Vanilla JavaScript and Chart.js</p>
+        </footer>
+
+    </main>
+</body>
+</html>
