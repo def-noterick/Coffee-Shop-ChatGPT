@@ -434,7 +434,7 @@ class CoffeeShopSimulation {
        ARRIVAL HANDLER
     -------------------------------------------------------- */
 
-    handleArrival() {
+    handleArrival(event) {
 
         const customer = {
             id: this.nextCustomerID++,
@@ -443,6 +443,8 @@ class CoffeeShopSimulation {
             departureTime: null,
             waitTime: null
         };
+
+        event.customerID = customer.id;
 
         this.arrivals++;
 
@@ -601,7 +603,7 @@ class CoffeeShopSimulation {
         switch (event.type) {
 
             case "ARRIVAL":
-                this.handleArrival();
+                this.handleArrival(event);
                 break;
 
             case "DEPARTURE":
@@ -1220,7 +1222,14 @@ function resetSimulation() {
 
     elements.stations.innerHTML = "";
 
+    elements.runBtn.disabled = false;
+    elements.stepBtn.disabled = false;
+
     destroyCharts();
+
+    if (typeof Chart !== "undefined") {
+        initializeCharts();
+    }
 
     updateTrafficIntensity();
 
